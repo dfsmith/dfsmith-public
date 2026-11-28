@@ -16,10 +16,13 @@ Install dependencies (includes build tools):
 import argparse
 import sys
 import os
+import subprocess
 
 from mwtm_display import Display
 from mwtm_audio import move_default_audio_to_display
-from mwtm_window import move_windows_to_display, check_admin_windows_exist
+from mwtm_window import (
+    move_windows_to_display, check_admin_windows_exist, enable_dpi_awareness,
+)
 from mwtm_registry import ContextMenuRegistry
 
 
@@ -32,25 +35,19 @@ def _is_admin() -> bool:
         return False
 
 
-def _elevate_and_relaunch(args) -> None:
+def _elevate_and_relaunch(target_point: tuple[int, int]) -> None:
     """Re-launch the script with admin privileges."""
     try:
         import ctypes
-        import subprocess
-        
-        # Reconstruct command line arguments
         script_path = os.path.abspath(sys.argv[0])
-        cmd_args = [sys.executable, script_path] + sys.argv[1:]
-        
-        # Use ShellExecuteW to elevate
-        operation = "runas"
-        file_path = sys.executable
-        arguments = " ".join(f'"{arg}"' if " " in arg else arg for arg in [script_path] + sys.argv[1:])
-        
+        arguments = subprocess.list2cmdline(
+            [script_path, *sys.argv[1:], "--target-point", *map(str, target_point)]
+        )
+
         result = ctypes.windll.shell32.ShellExecuteW(
             None,
-            operation,
-            file_path,
+            "runas",
+            sys.executable,
             arguments,
             None,
             1,  # SW_SHOWNORMAL
@@ -97,6 +94,7 @@ def main():
     parser.add_argument(
         "--no-elevate", action="store_true", help="Do not elevate privileges for admin windows (skip UAC)."
     )
+    parser.add_argument("--target-point", nargs=2, type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
 
     # Handle context menu subcommands.
@@ -111,15 +109,20 @@ def main():
             ContextMenuRegistry.uninstall()
         return
 
+    if do_move_windows:
+        enable_dpi_awareness()
+
+    # Preserve the selected display if the UAC prompt moves the pointer.
+    pt = tuple(args.target_point) if args.target_point else Display.pointer_position()
+
     # Check for admin windows and elevate if needed
     if do_move_windows and not args.no_elevate and not _is_admin():
         if check_admin_windows_exist():
             print("Admin windows detected. Elevating privileges...")
-            _elevate_and_relaunch(args)
+            _elevate_and_relaunch(pt)
             return
 
     # Move windows to the target display under the pointer.
-    pt = Display.pointer_position()
     target_coords = Display.rect_from_point(pt)
     target_device_name = Display.device_name(target_coords)
     target_name = Display.name_from_device(target_device_name)
