@@ -1,7 +1,11 @@
 import difflib
 import re
+import warnings
 
 from mwtm_display import Display
+
+# Suppress pycaw COM property warnings (properties 52, 53, 64, 65 are not available on all systems)
+warnings.filterwarnings("ignore", message=".*COMError attempting to get property.*", category=UserWarning)
 
 
 def _set_default_audio_device(device_id: str, debug: bool = False) -> None:
@@ -263,7 +267,8 @@ def move_default_audio_to_display(
             )
             return getattr(dev, "GetId")()
         except Exception as exc:
-            print(f"  [debug] cannot read current default audio device: {exc}")
+            if debug:
+                print(f"  [debug] cannot read current default audio device: {exc}")
             return ""
 
     def _id_to_name(dev_id: str) -> str:

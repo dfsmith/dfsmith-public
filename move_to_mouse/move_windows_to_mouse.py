@@ -14,11 +14,56 @@ Install dependencies (includes build tools):
 """
 
 import argparse
+import sys
+import os
 
 from mwtm_display import Display
 from mwtm_audio import move_default_audio_to_display
-from mwtm_window import move_windows_to_display
+from mwtm_window import move_windows_to_display, check_admin_windows_exist
 from mwtm_registry import ContextMenuRegistry
+
+
+def _is_admin() -> bool:
+    """Check if the current process has admin privileges."""
+    try:
+        import ctypes
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:
+        return False
+
+
+def _elevate_and_relaunch(args) -> None:
+    """Re-launch the script with admin privileges."""
+    try:
+        import ctypes
+        import subprocess
+        
+        # Reconstruct command line arguments
+        script_path = os.path.abspath(sys.argv[0])
+        cmd_args = [sys.executable, script_path] + sys.argv[1:]
+        
+        # Use ShellExecuteW to elevate
+        operation = "runas"
+        file_path = sys.executable
+        arguments = " ".join(f'"{arg}"' if " " in arg else arg for arg in [script_path] + sys.argv[1:])
+        
+        result = ctypes.windll.shell32.ShellExecuteW(
+            None,
+            operation,
+            file_path,
+            arguments,
+            None,
+            1,  # SW_SHOWNORMAL
+        )
+        
+        if result > 32:
+            sys.exit(0)
+        else:
+            print("Failed to elevate privileges. Run the script as administrator to move admin windows.")
+            sys.exit(1)
+    except Exception as exc:
+        print(f"Failed to elevate: {exc}")
+        sys.exit(1)
 
 
 def main():
@@ -49,6 +94,9 @@ def main():
         action="store_true",
         help="Print detailed window move output.",
     )
+    parser.add_argument(
+        "--no-elevate", action="store_true", help="Do not elevate privileges for admin windows (skip UAC)."
+    )
     args = parser.parse_args()
 
     # Handle context menu subcommands.
@@ -58,12 +106,17 @@ def main():
 
     if do_setup:
         if args.cmd == "install":
-            import os, sys
-
             ContextMenuRegistry.install(os.path.abspath(sys.argv[0]))
         elif args.cmd == "uninstall":
             ContextMenuRegistry.uninstall()
         return
+
+    # Check for admin windows and elevate if needed
+    if do_move_windows and not args.no_elevate and not _is_admin():
+        if check_admin_windows_exist():
+            print("Admin windows detected. Elevating privileges...")
+            _elevate_and_relaunch(args)
+            return
 
     # Move windows to the target display under the pointer.
     pt = Display.pointer_position()
