@@ -62,9 +62,17 @@ Build instructions
       python build_msix.py
 
 Notes
-- The script enumerates visible, non-minimized top-level windows and repositions
+- The script enumerates visible top-level windows, including minimized windows, and repositions
   them to the same relative place on the target monitor.
 - Some special windows (taskbar, shell windows, child windows) are skipped.
+- Elevated windows, such as Registry Editor, trigger a UAC prompt. Approve it
+  to move them, or use `--no-elevate` to skip the prompt; windows that cannot
+  be moved without elevation are reported.
+- Windows that Windows refuses to move are reported and skipped; other windows
+  are still processed. Some protected windows may remain inaccessible even when
+  running as administrator.
+- Windows are sized using the source and target displays' DPI, preserving their
+  approximate size relative to each display.
 - If you want a single-click native app, consider packaging with `pyinstaller`
   and pointing the context-menu command at the bundled exe.
 
