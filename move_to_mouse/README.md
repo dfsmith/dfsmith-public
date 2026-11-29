@@ -68,6 +68,9 @@ Notes
 - Elevated windows, such as Registry Editor, trigger a UAC prompt. Approve it
   to move them, or use `--no-elevate` to skip the prompt; windows that cannot
   be moved without elevation are reported.
+- Windows that Windows refuses to move are reported and skipped; other windows
+  are still processed. Some protected windows may remain inaccessible even when
+  running as administrator.
 - Windows are sized using the source and target displays' DPI, preserving their
   approximate size relative to each display.
 - If you want a single-click native app, consider packaging with `pyinstaller`
