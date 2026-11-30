@@ -100,9 +100,9 @@ class WindowElevationTests(unittest.TestCase):
             patch.object(app, "enable_dpi_awareness"),
             patch.object(app.Display, "pointer_position", return_value=(2000, 400)),
             patch.object(app.Display, "rect_from_point", return_value=(1920, 0, 3840, 1080)),
-            patch.object(app, "_is_admin", return_value=False),
+            patch.object(app, "is_admin", return_value=False),
             patch.object(app, "check_admin_windows_need_move", return_value=(True, ["Protected App"])),
-            patch.object(app, "_elevate_and_relaunch") as relaunch,
+            patch.object(app, "elevate_and_relaunch") as relaunch,
         ):
             app.main()
         relaunch.assert_called_once_with((2000, 400), ["Protected App"])
@@ -118,7 +118,7 @@ class WindowElevationTests(unittest.TestCase):
             patch.object(app.Display, "device_name", return_value="display"),
             patch.object(app.Display, "name_from_device", return_value="display"),
             patch.object(app.Display, "set_primary", return_value=("display", None)),
-            patch.object(app, "_is_admin", return_value=True),
+            patch.object(app, "is_admin", return_value=True),
             patch.object(app, "move_windows_to_display", return_value=1),
         ):
             app.main()
