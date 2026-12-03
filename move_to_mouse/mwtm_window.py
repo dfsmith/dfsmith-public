@@ -195,6 +195,11 @@ def check_admin_windows_need_move(target_display: tuple[int, int, int, int]) -> 
                 continue
             if not _is_window_admin(hwnd):
                 continue
+            # Minimized windows report an off-screen rect; use the restore position instead
+            if win32gui.IsIconic(hwnd):
+                if not _is_minimized_window_on_display(hwnd, target_display):
+                    admin_titles.append(_get_window_description(hwnd))
+                continue
             # Check if the admin window is on a different display
             rect = win32gui.GetWindowRect(hwnd)
             center = _rect_center(rect)
